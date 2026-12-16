@@ -328,6 +328,9 @@ function render() {
   barras('g-area', contar(L, 'area'), { horizontal: true, campo: 'area' });
   barras('g-lid', contar(L, 'lideranca').slice(0, 12), { horizontal: true, campo: 'lideranca' });
   barras('g-bu', contar(L, 'bu'), { campo: 'bu' });
+
+  // Vagas por posição (as 15 posições com mais vagas)
+  barras('g-vaga', contar(L, 'vaga').slice(0, 15), { horizontal: true });
   barras('g-tipo', contar(L, 'tipo'), { campo: 'tipo' });
 
   // Vagas em andamento
