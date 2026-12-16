@@ -255,56 +255,89 @@
       });
     }
 
-    // 5) Turnover por área: áreas acima da referência da empresa ficam em vermelho
+    // 5) Turnover por área, cada barra dividida por tipo de desligamento.
+    //    O tamanho total da barra é a taxa da área; áreas críticas ficam com o
+    //    nome em vermelho e um ⚠. Áreas com menos de 5 pessoas não viram críticas
+    //    (1 saída numa área de 2 pessoas já daria 50%).
     const COR_CRITICA = '#E5484D';
+    const HC_MINIMO = 5;
     const ref = j.areaReferencia || {};
     const comTaxa = ref.taxa != null; // só há taxa (%) com um ano escolhido
     const areas = [...(j.porArea || [])].sort((a, b) =>
       comTaxa ? (b.taxa ?? -1) - (a.taxa ?? -1) : b.desligamentos - a.desligamentos);
-    const valorArea = (a) => (comTaxa ? a.taxa : a.desligamentos);
+    const totalArea = (a) => (comTaxa ? a.taxa : a.desligamentos);
     const critica = (a) => (comTaxa
-      ? a.taxa != null && a.taxa > ref.taxa
+      ? a.taxa != null && a.taxa > ref.taxa && (a.headcountMedio || 0) >= HC_MINIMO
       : ref.mediaDesligamentos != null && a.desligamentos > ref.mediaDesligamentos);
     const nCriticas = areas.filter(critica).length;
     q('#tg-area-legenda').textContent = comTaxa
-      ? `Desligamentos ÷ headcount médio da área. Turnover da empresa no período: ${fmtPct(ref.taxa)}. ` +
-        `Em vermelho, as ${nCriticas} áreas acima disso.`
-      : `Número de desligamentos por área (escolha um ano para ver a taxa em %). ` +
-        `Em vermelho, as ${nCriticas} áreas acima da média de ${fmt(ref.mediaDesligamentos, 1)} por área.`;
-    q('#tg-area-caixa').style.height = Math.max(280, areas.length * 30) + 'px';
+      ? `Desligamentos ÷ headcount médio da área, separados por tipo. Turnover da empresa no período: ${fmtPct(ref.taxa)}. ` +
+        `⚠ em vermelho: ${nCriticas} áreas acima disso (só áreas com ${HC_MINIMO} pessoas ou mais).`
+      : `Número de desligamentos por área, separados por tipo (escolha um ano para ver a taxa em %). ` +
+        `⚠ em vermelho: ${nCriticas} áreas acima da média de ${fmt(ref.mediaDesligamentos, 1)} por área.`;
+    q('#tg-area-caixa').style.height = Math.max(300, areas.length * 32 + 60) + 'px';
+
+    const ORDEM_TIPOS_AREA = ['Voluntário', 'Involuntário', 'Encerramento de contrato', 'Outro', 'Não informado'];
+    const tiposArea = ORDEM_TIPOS_AREA.filter((t) => areas.some((a) => a.tipos && a.tipos[t]));
+    // parte de cada tipo dentro da barra: na taxa (%) ou na contagem
+    const parte = (a, t) => {
+      const n = (a.tipos && a.tipos[t]) || 0;
+      if (!comTaxa) return n;
+      return a.taxa == null || !a.desligamentos ? 0 : (a.taxa * n) / a.desligamentos;
+    };
+    // último pedaço com valor de cada barra: é nele que vai o total
+    const ultimoTipo = areas.map((a) => {
+      let ult = -1;
+      tiposArea.forEach((t, i) => { if (parte(a, t) > 0) ult = i; });
+      return ult;
+    });
+
     desenhar('tg-area', {
       type: 'bar',
       plugins: DL,
       data: {
-        labels: areas.map((a) => a.area),
-        datasets: [{
-          label: comTaxa ? 'Turnover (%)' : 'Desligamentos',
-          data: areas.map(valorArea),
-          backgroundColor: areas.map((a) => (critica(a) ? COR_CRITICA : '#9884FF')),
+        labels: areas.map((a) => (critica(a) ? '⚠ ' : '') + a.area),
+        datasets: tiposArea.map((t) => ({
+          label: t,
+          data: areas.map((a) => parte(a, t)),
+          backgroundColor: COR_TIPO[t] || '#C6C5C9',
           borderRadius: 3, maxBarThickness: 22,
-        }],
+        })),
       },
       options: {
         indexAxis: 'y', maintainAspectRatio: false,
         plugins: {
-          legend: { display: false },
+          legend: { display: true, position: 'bottom', labels: { boxWidth: 12 } },
           tooltip: { callbacks: {
+            title: (itens) => {
+              const a = areas[itens[0].dataIndex];
+              return comTaxa
+                ? `${a.area} · ${fmtPct(a.taxa)} · headcount médio ${fmt(a.headcountMedio, 1)}`
+                : a.area;
+            },
             label: (c) => {
               const a = areas[c.dataIndex];
-              return comTaxa
-                ? ` ${fmtPct(a.taxa)} · ${a.desligamentos} desligamentos · headcount médio ${fmt(a.headcountMedio, 1)}`
-                : ` ${a.desligamentos} desligamentos`;
+              const n = (a.tipos && a.tipos[c.dataset.label]) || 0;
+              return ` ${c.dataset.label}: ${n} de ${a.desligamentos} desligamentos` +
+                ` (${fmt((100 * n) / (a.desligamentos || 1), 0)}%)`;
             },
           } },
           datalabels: {
+            display: (c) => c.datasetIndex === ultimoTipo[c.dataIndex],
             anchor: 'end', align: 'end', color: '#18233C', font: { weight: 500, size: 11 },
-            formatter: (v) => (v == null ? '' : comTaxa ? fmt(v, 1) + '%' : v),
+            formatter: (_, c) => {
+              const v = totalArea(areas[c.dataIndex]);
+              return v == null ? '' : comTaxa ? fmt(v, 1) + '%' : v;
+            },
           },
         },
-        layout: { padding: { right: 40 } },
+        layout: { padding: { right: 64 } },
         scales: {
-          x: { beginAtZero: true, ticks: { precision: 0, callback: (v) => (comTaxa ? v + '%' : v) } },
-          y: { grid: { display: false } },
+          x: { stacked: true, beginAtZero: true,
+            ticks: { precision: 0, callback: (v) => (comTaxa ? v + '%' : v) } },
+          y: { stacked: true, grid: { display: false },
+            ticks: { color: (c) => (areas[c.index] && critica(areas[c.index]) ? COR_CRITICA : '#3D4C6F'),
+              font: (c) => ({ weight: areas[c.index] && critica(areas[c.index]) ? 600 : 400 }) } },
         },
       },
     });

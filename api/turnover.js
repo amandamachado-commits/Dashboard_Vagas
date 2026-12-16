@@ -278,9 +278,15 @@ function calcular({ pessoas }, { time, ano, mes }) {
   };
   const hcEmpresa = hcMedioDe(pessoas);
   const porArea = [...new Set(nasAreas.map((r) => r.time))].map((area) => {
-    const desligamentos = nasAreas.filter((r) => r.time === area).length;
+    const daArea = nasAreas.filter((r) => r.time === area);
+    const desligamentos = daArea.length;
     const hc = hcMedioDe(pessoas.filter((r) => r.time === area));
-    return { area, desligamentos, headcountMedio: hc ? Math.round(hc * 10) / 10 : null, taxa: hc ? pct(desligamentos, hc) : null };
+    return {
+      area, desligamentos,
+      headcountMedio: hc ? Math.round(hc * 10) / 10 : null,
+      taxa: hc ? pct(desligamentos, hc) : null,
+      tipos: Object.fromEntries(contar(daArea, 'tipo')), // { Voluntário: n, Involuntário: n, ... }
+    };
   });
   const areaReferencia = {
     taxa: hcEmpresa ? pct(nasAreas.length, hcEmpresa) : null,                       // taxa da empresa toda
