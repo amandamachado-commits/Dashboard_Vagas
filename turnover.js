@@ -269,6 +269,8 @@
     const critica = (a) => (comTaxa
       ? a.taxa != null && a.taxa > ref.taxa && (a.headcountMedio || 0) >= HC_MINIMO
       : ref.mediaDesligamentos != null && a.desligamentos > ref.mediaDesligamentos);
+    // Áreas críticas (⚠) primeiro; dentro de cada grupo, da maior taxa para a menor
+    areas.sort((a, b) => Number(critica(b)) - Number(critica(a)));
     const nCriticas = areas.filter(critica).length;
     q('#tg-area-legenda').textContent = comTaxa
       ? `Desligamentos ÷ headcount médio da área, separados por tipo. Turnover da empresa no período: ${fmtPct(ref.taxa)}. ` +
@@ -325,9 +327,10 @@
           datalabels: {
             display: (c) => c.datasetIndex === ultimoTipo[c.dataIndex],
             anchor: 'end', align: 'end', color: '#18233C', font: { weight: 500, size: 11 },
+            // no fim da barra vai o número de desligamentos; a taxa (%) fica no mouse
             formatter: (_, c) => {
-              const v = totalArea(areas[c.dataIndex]);
-              return v == null ? '' : comTaxa ? fmt(v, 1) + '%' : v;
+              const n = areas[c.dataIndex].desligamentos;
+              return n === 1 ? '1 saída' : `${n} saídas`;
             },
           },
         },
