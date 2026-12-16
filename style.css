@@ -130,6 +130,8 @@ main[hidden] { display: none; }
 .t-tipo { grid-area: tipo; }
 .t-mes { grid-area: mes; } .t-motivo { grid-area: motivo; }
 .t-mes .grafico-alto { height: calc(100% - 36px); min-height: 560px; }
+.t-area { margin-top: 16px; }
+.t-area .sub { margin: -6px 0 12px; }
 @media (max-width: 1100px) {
   .kpis-5 { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
   .t-grade { grid-template-columns: 1fr; grid-template-areas: "tipo" "mes" "motivo"; }

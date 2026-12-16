@@ -267,6 +267,26 @@ function calcular({ pessoas }, { time, ano, mes }) {
     contratacoes: roster.filter((r) => r.admissao && r.admissao.slice(0, 7) === m).length,
   }));
 
+  // Turnover por área: desligamentos no período ÷ headcount médio da área.
+  // Compara TODAS as áreas (ignora o filtro de time). A taxa só existe com um
+  // ano escolhido, pela mesma regra do turnover geral; sem ano, vai só a contagem.
+  const nasAreas = pessoas.filter((r) => noPeriodo(r.mes));
+  const hcMedioDe = (grupo) => {
+    if (!ano) return null;
+    const soma = headcountEm(grupo, umDiaAntes(inicioISO)) + headcountEm(grupo, fimISO);
+    return soma > 0 ? soma / 2 : null;
+  };
+  const hcEmpresa = hcMedioDe(pessoas);
+  const porArea = [...new Set(nasAreas.map((r) => r.time))].map((area) => {
+    const desligamentos = nasAreas.filter((r) => r.time === area).length;
+    const hc = hcMedioDe(pessoas.filter((r) => r.time === area));
+    return { area, desligamentos, headcountMedio: hc ? Math.round(hc * 10) / 10 : null, taxa: hc ? pct(desligamentos, hc) : null };
+  });
+  const areaReferencia = {
+    taxa: hcEmpresa ? pct(nasAreas.length, hcEmpresa) : null,                       // taxa da empresa toda
+    mediaDesligamentos: porArea.length ? nasAreas.length / porArea.length : null,  // média por área
+  };
+
   const total = D.length;
   return {
     kpis: {
@@ -286,6 +306,8 @@ function calcular({ pessoas }, { time, ano, mes }) {
     })),
     porMotivo: contar(D, 'motivo'),
     porMes,
+    porArea,
+    areaReferencia,
   };
 }
 

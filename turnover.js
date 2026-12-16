@@ -255,6 +255,60 @@
       });
     }
 
+    // 5) Turnover por área: áreas acima da referência da empresa ficam em vermelho
+    const COR_CRITICA = '#E5484D';
+    const ref = j.areaReferencia || {};
+    const comTaxa = ref.taxa != null; // só há taxa (%) com um ano escolhido
+    const areas = [...(j.porArea || [])].sort((a, b) =>
+      comTaxa ? (b.taxa ?? -1) - (a.taxa ?? -1) : b.desligamentos - a.desligamentos);
+    const valorArea = (a) => (comTaxa ? a.taxa : a.desligamentos);
+    const critica = (a) => (comTaxa
+      ? a.taxa != null && a.taxa > ref.taxa
+      : ref.mediaDesligamentos != null && a.desligamentos > ref.mediaDesligamentos);
+    const nCriticas = areas.filter(critica).length;
+    q('#tg-area-legenda').textContent = comTaxa
+      ? `Desligamentos ÷ headcount médio da área. Turnover da empresa no período: ${fmtPct(ref.taxa)}. ` +
+        `Em vermelho, as ${nCriticas} áreas acima disso.`
+      : `Número de desligamentos por área (escolha um ano para ver a taxa em %). ` +
+        `Em vermelho, as ${nCriticas} áreas acima da média de ${fmt(ref.mediaDesligamentos, 1)} por área.`;
+    q('#tg-area-caixa').style.height = Math.max(280, areas.length * 30) + 'px';
+    desenhar('tg-area', {
+      type: 'bar',
+      plugins: DL,
+      data: {
+        labels: areas.map((a) => a.area),
+        datasets: [{
+          label: comTaxa ? 'Turnover (%)' : 'Desligamentos',
+          data: areas.map(valorArea),
+          backgroundColor: areas.map((a) => (critica(a) ? COR_CRITICA : '#9884FF')),
+          borderRadius: 3, maxBarThickness: 22,
+        }],
+      },
+      options: {
+        indexAxis: 'y', maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: {
+            label: (c) => {
+              const a = areas[c.dataIndex];
+              return comTaxa
+                ? ` ${fmtPct(a.taxa)} · ${a.desligamentos} desligamentos · headcount médio ${fmt(a.headcountMedio, 1)}`
+                : ` ${a.desligamentos} desligamentos`;
+            },
+          } },
+          datalabels: {
+            anchor: 'end', align: 'end', color: '#18233C', font: { weight: 500, size: 11 },
+            formatter: (v) => (v == null ? '' : comTaxa ? fmt(v, 1) + '%' : v),
+          },
+        },
+        layout: { padding: { right: 40 } },
+        scales: {
+          x: { beginAtZero: true, ticks: { precision: 0, callback: (v) => (comTaxa ? v + '%' : v) } },
+          y: { grid: { display: false } },
+        },
+      },
+    });
+
     q('#t-vazio').hidden = !vazio;
   }
 
